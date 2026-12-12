@@ -101,8 +101,8 @@ async def _async_handle_convert(call: ServiceCall) -> ServiceResponse | None:
     except Exception as err:
         _LOGGER.exception("Unexpected error converting PDF")
         if not call.return_response:
-            raise ServiceValidationError("No se pudo convertir el PDF.") from err
-        return {"error": "No se pudo convertir el PDF."}
+            raise ServiceValidationError("The PDF could not be converted.") from err
+        return {"error": "The PDF could not be converted."}
 
 
 async def _async_convert(call: ServiceCall) -> ServiceResponse | None:
@@ -114,21 +114,21 @@ async def _async_convert(call: ServiceCall) -> ServiceResponse | None:
     pages = call.data.get(CONF_PAGES) or None
 
     if not source:
-        raise ServiceValidationError("El campo 'source' no puede estar vacío.")
+        raise ServiceValidationError("The 'source' field cannot be empty.")
 
     if isinstance(output_file, str):
         output_file = output_file.strip() or None
 
     if not output_file and not return_text:
         raise ServiceValidationError(
-            "Indica 'output_file' o 'return_text: true' para obtener algún resultado."
+            "Specify 'output_file' or 'return_text: true' to get any result."
         )
 
     parsed_url = urlsplit(source)
     is_url = parsed_url.scheme.lower() in {"http", "https"}
     if not is_url and "://" in source:
         raise ServiceValidationError(
-            "Solo se admiten URLs http o https, o rutas de fichero locales."
+            "Only http or https URLs or local file paths are supported."
         )
 
     source_path: Path | None = None
@@ -150,11 +150,11 @@ async def _async_convert(call: ServiceCall) -> ServiceResponse | None:
         )
         if source_path is not None and output_path == source_path:
             raise ServiceValidationError(
-                "'output_file' no puede ser el mismo fichero que 'source'."
+                "'output_file' cannot be the same file as 'source'."
             )
         if await call.hass.async_add_executor_job(output_path.is_dir):
             raise ServiceValidationError(
-                "'output_file' apunta a un directorio, no a un fichero."
+                "'output_file' points to a directory, not a file."
             )
 
     try:
@@ -175,9 +175,7 @@ async def _async_convert(call: ServiceCall) -> ServiceResponse | None:
         try:
             await call.hass.async_add_executor_job(_write_text_file, output_path, text)
         except OSError as err:
-            raise ServiceValidationError(
-                f"No he podido escribir el fichero: {err}"
-            ) from err
+            raise ServiceValidationError(f"Could not write the file: {err}") from err
 
     _LOGGER.info(
         "Converted %s (%s/%s pages, %s characters)%s",
@@ -213,14 +211,14 @@ async def _async_download_pdf(hass: HomeAssistant, url: str) -> bytes:
         async with session.get(url, headers=headers, timeout=timeout) as response:
             if response.status >= 400:
                 raise ServiceValidationError(
-                    f"No he podido obtener el fichero: HTTP {response.status}."
+                    f"Could not fetch the file: HTTP {response.status}."
                 )
 
             content_length = getattr(response, "content_length", None)
             if content_length is not None and content_length > MAX_DOWNLOAD_SIZE:
                 raise ServiceValidationError(
-                    "No he podido obtener el fichero: supera el tamaño "
-                    "máximo permitido de 50 MB."
+                    "Could not fetch the file: it exceeds the maximum "
+                    "allowed size of 50 MB."
                 )
 
             data = bytearray()
@@ -228,19 +226,19 @@ async def _async_download_pdf(hass: HomeAssistant, url: str) -> bytes:
                 data.extend(chunk)
                 if len(data) > MAX_DOWNLOAD_SIZE:
                     raise ServiceValidationError(
-                        "No he podido obtener el fichero: supera el tamaño "
-                        "máximo permitido de 50 MB."
+                        "Could not fetch the file: it exceeds the maximum "
+                        "allowed size of 50 MB."
                     )
     except TimeoutError as err:
         raise ServiceValidationError(
-            "No he podido obtener el fichero: la descarga tardó demasiado."
+            "Could not fetch the file: the download took too long."
         ) from err
     except aiohttp.ClientError as err:
-        raise ServiceValidationError(f"No he podido obtener el fichero: {err}") from err
+        raise ServiceValidationError(f"Could not fetch the file: {err}") from err
 
     if not is_pdf(bytes(data)):
         raise ServiceValidationError(
-            "No es un PDF: el contenido descargado no es un documento PDF válido."
+            "Not a PDF: the downloaded content is not a valid PDF document."
         )
 
     return bytes(data)
@@ -257,24 +255,24 @@ async def _async_resolve_path(
     try:
         resolved = await hass.async_add_executor_job(_resolve_path, path)
     except (OSError, RuntimeError) as err:
-        raise ServiceValidationError(f"La ruta no es válida: {raw_path}") from err
+        raise ServiceValidationError(f"Invalid path: {raw_path}") from err
 
     allowed = await hass.async_add_executor_job(_is_path_allowed, hass.config, resolved)
     if not allowed:
         raise ServiceValidationError(
-            f"La ruta no está permitida: {resolved}. Debe estar dentro de "
-            "la carpeta de configuración o en 'allowlist_external_dirs'."
+            f"Path not allowed: {resolved}. It must be inside the "
+            "configuration folder or listed in 'allowlist_external_dirs'."
         )
 
     if must_exist:
         exists, is_file = await hass.async_add_executor_job(_check_file, resolved)
         if not exists:
             raise ServiceValidationError(
-                f"No he podido leer el fichero: no existe {resolved}"
+                f"Could not read the file: {resolved} does not exist"
             )
         if not is_file:
             raise ServiceValidationError(
-                f"No he podido leer el fichero: {resolved} no es un fichero"
+                f"Could not read the file: {resolved} is not a file"
             )
 
     return resolved

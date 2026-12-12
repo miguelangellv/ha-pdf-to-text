@@ -33,13 +33,13 @@ jobs:
       - name: Calculate new version
         id: new_version
         run: |
-          # Esquema YY.MM.PATCH: año y mes actuales en UTC. Si ya existe una
-          # versión (tag o rama de release) de este mismo mes, se incrementa
-          # el patch. La primera versión de un mes es YY.MM.0.
+          # YY.MM.PATCH scheme: current year and month in UTC. If a version
+          # (tag or release branch) for this same month already exists, the
+          # patch is incremented. The first version of a month is YY.MM.0.
           YEAR_MONTH=$(date -u +%y.%m)
           echo "Base year/month: $YEAR_MONTH"
 
-          # Se aceptan los prefijos v y V para no romper con versiones antiguas.
+          # Both v and V prefixes are accepted to stay compatible with old versions.
           EXISTING_REFS=$(
             git tag --list "[vV]${YEAR_MONTH}" "[vV]${YEAR_MONTH}.*"
             git ls-remote --heads origin \
@@ -58,8 +58,8 @@ jobs:
             VERSION_PATCH="${VERSION#"$YEAR_MONTH"}"
             VERSION_PATCH="${VERSION_PATCH#.}"
 
-            # Una versión de dos componentes (YY.MM) cuenta como -1 para que
-            # la primera versión completa del mes sea YY.MM.0.
+            # A two-component version (YY.MM) counts as -1 so the first
+            # full version of the month is YY.MM.0.
             if ! [[ "$VERSION_PATCH" =~ ^[0-9]+$ ]]; then
               VERSION_PATCH=-1
             fi
@@ -78,8 +78,8 @@ jobs:
           LAST_TAG="${{ steps.last_version.outputs.tag }}"
 
           if [ -z "$LAST_TAG" ]; then
-            # Primera release: resumen de los últimos commits. Se escribe el
-            # log completo antes de recortarlo para evitar SIGPIPE (pipefail).
+            # First release: summarize the latest commits. The full log is
+            # written before trimming it to avoid SIGPIPE (pipefail).
             git log --pretty=format:"- %s (%h)" --no-merges \
               > /tmp/changelog_full.txt
             head -20 /tmp/changelog_full.txt > /tmp/changelog.txt
@@ -117,8 +117,8 @@ jobs:
 
       - name: Update uv.lock
         run: |
-          # uv sync --locked falla si el lockfile no coincide con la versión
-          # de pyproject.toml, así que se regenera tras el bump de versión.
+          # uv sync --locked fails if the lockfile does not match the version
+          # in pyproject.toml, so it is regenerated after the version bump.
           uv lock
           grep -A1 'name = "ha-pdf-to-text"' uv.lock
 
@@ -134,7 +134,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh label create "$RELEASE_LABEL" --force \
-            --description "Pull requests que generan una release" \
+            --description "Pull requests that generate a release" \
             --color "0E8A16"
 
       - name: Create Pull Request
@@ -143,34 +143,34 @@ jobs:
         run: |
           NEW_VERSION="${{ steps.new_version.outputs.version }}"
           LAST_TAG="${{ steps.last_version.outputs.tag }}"
-          CURRENT_VERSION="${LAST_TAG:-ninguna}"
+          CURRENT_VERSION="${LAST_TAG:-none}"
 
-          # El cuerpo se compone con printf/cat para que el changelog y los
-          # mensajes de commit se inserten como texto literal (sin que bash
-          # interprete `backticks`, `$` u otros caracteres).
+          # The body is composed with printf/cat so the changelog and commit
+          # messages are inserted as literal text (bash does not interpret
+          # `backticks`, `$` or other characters).
           {
             printf '## 🚀 Release v%s\n\n' "$NEW_VERSION"
-            printf "**Esquema de versión**: \`YY.MM.PATCH\` (año.mes.patch)\n"
-            printf "**Última versión publicada**: \`%s\`\n" "$CURRENT_VERSION"
-            printf "**Nueva versión**: \`%s\`\n\n" "$NEW_VERSION"
-            printf 'La versión se calcula automáticamente con el año y mes '
-            printf 'actuales en UTC. Si ya existe una versión de este mismo '
-            printf 'mes, se incrementa el número de patch.\n\n'
-            printf '### 📋 Cambios incluidos\n\n'
+            printf "**Version scheme**: \`YY.MM.PATCH\` (year.month.patch)\n"
+            printf "**Last published version**: \`%s\`\n" "$CURRENT_VERSION"
+            printf "**New version**: \`%s\`\n\n" "$NEW_VERSION"
+            printf 'The version is calculated automatically from the current '
+            printf 'year and month in UTC. If a version for this same month '
+            printf 'already exists, the patch number is incremented.\n\n'
+            printf '### 📋 Included changes\n\n'
             if [ -s /tmp/changelog.txt ]; then
               cat /tmp/changelog.txt
             else
-              printf '_Sin cambios registrados._\n'
+              printf '_No recorded changes._\n'
             fi
             printf '\n\n---\n\n'
             printf '### ✅ Checklist\n\n'
-            printf -- '- [ ] Los cambios han sido revisados\n'
-            printf -- '- [ ] La documentación está actualizada (si es necesario)\n'
-            printf -- '- [ ] Los tests pasan correctamente\n\n'
-            printf '### 📝 Notas\n\n'
-            printf 'Esta PR fue creada automáticamente por el workflow de release.\n'
-            printf 'Al mergear esta PR, se creará automáticamente el tag y la '
-            printf 'release en GitHub.\n'
+            printf -- '- [ ] Changes have been reviewed\n'
+            printf -- '- [ ] Documentation is up to date (if needed)\n'
+            printf -- '- [ ] Tests pass\n\n'
+            printf '### 📝 Notes\n\n'
+            printf 'This PR was created automatically by the release workflow.\n'
+            printf 'Merging this PR will automatically create the tag and the '
+            printf 'GitHub release.\n'
           } > /tmp/pr_body.md
 
           gh pr create \
@@ -180,4 +180,4 @@ jobs:
             --head "${RELEASE_BRANCH_PREFIX}${NEW_VERSION}" \
             --label "$RELEASE_LABEL"
 
-          echo "✅ PR creada exitosamente para ${PROJECT_NAME} v$NEW_VERSION"
+          echo "✅ PR created successfully for ${PROJECT_NAME} v$NEW_VERSION"
