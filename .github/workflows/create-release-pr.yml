@@ -112,10 +112,20 @@ jobs:
             "$PYPROJECT_PATH"
           grep "^version = " "$PYPROJECT_PATH"
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Update uv.lock
+        run: |
+          # uv sync --locked falla si el lockfile no coincide con la versión
+          # de pyproject.toml, así que se regenera tras el bump de versión.
+          uv lock
+          grep -A1 'name = "ha-pdf-to-text"' uv.lock
+
       - name: Commit changes
         run: |
           NEW_VERSION="${{ steps.new_version.outputs.version }}"
-          git add "$MANIFEST_PATH" "$PYPROJECT_PATH"
+          git add "$MANIFEST_PATH" "$PYPROJECT_PATH" uv.lock
           git commit -m "chore: bump version to v$NEW_VERSION"
           git push origin "${RELEASE_BRANCH_PREFIX}${NEW_VERSION}"
 
