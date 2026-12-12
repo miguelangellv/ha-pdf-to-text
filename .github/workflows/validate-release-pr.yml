@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   validate:
+    name: Validate Release PR
     # Solo ejecutar si la PR tiene la etiqueta "release". El literal debe
     # coincidir con RELEASE_LABEL de .github/project.env.
     if: contains(github.event.pull_request.labels.*.name, 'release')
