@@ -12,7 +12,7 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Load project variables
         uses: cardinalby/export-env-action@v2
@@ -20,7 +20,7 @@ jobs:
           envFile: .github/project.env
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: ${{ env.DEFAULT_PYTHON }}
