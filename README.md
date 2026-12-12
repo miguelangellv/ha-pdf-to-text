@@ -1,121 +1,121 @@
-# PDF to Text para Home Assistant
+# PDF to Text for Home Assistant
 
-Integración personalizada que añade la acción `pdf_to_text.convert` para
-descargar o leer un PDF y convertirlo a texto.
+Custom integration that adds the `pdf_to_text.convert` action to
+download or read a PDF and convert it to text.
 
-- Acepta una **ruta local** o una **URL HTTP/HTTPS**.
-- Puede guardar el resultado en un **fichero de texto**.
-- Puede devolver el texto en la **respuesta de la acción** para usarlo con
-  `response_variable` en scripts y automatizaciones.
-- Permite seleccionar páginas concretas y abrir PDFs cifrados.
-- Conserva el formato mediante espacios: las tablas mantienen las columnas
-  separadas y el texto mantiene la disposición aproximada del documento.
+- Accepts a **local path** or an **HTTP/HTTPS URL**.
+- Can save the result to a **text file**.
+- Can return the text in the **action response** so you can use it with
+  `response_variable` in scripts and automations.
+- Lets you select specific pages and open encrypted PDFs.
+- Preserves formatting through spaces: tables keep their columns separated
+  and text keeps the document's approximate layout.
 
-## Instalación
+## Installation
 
-### HACS (recomendado)
+### HACS (recommended)
 
-1. En HACS, abre el menú de tres puntos y elige **Repositorios personalizados**.
-   En Home Assistant 2026.11 o superior, HACS forma parte del **Marketplace** y
-   la opción está en **Marketplace → Repositorios personalizados**.
-2. Añade la URL de este repositorio como categoría **Integración**.
-3. Instala **PDF to Text**.
-4. Reinicia Home Assistant.
-5. Ve a **Ajustes → Dispositivos y servicios → Añadir integración** y busca
-   **PDF to Text**.
+1. In HACS, open the three-dot menu and choose **Custom repositories**.
+   In Home Assistant 2026.11 and later, HACS is part of the **Marketplace**
+   and the option is under **Marketplace → Custom repositories**.
+2. Add this repository's URL as category **Integration**.
+3. Install **PDF to Text**.
+4. Restart Home Assistant.
+5. Go to **Settings → Devices & services → Add integration** and search
+   for **PDF to Text**.
 
 ### Manual
 
-Copia la carpeta `custom_components/pdf_to_text` dentro de la carpeta
-`custom_components` de tu configuración de Home Assistant:
+Copy the `custom_components/pdf_to_text` folder into the `custom_components`
+folder of your Home Assistant configuration:
 
 ```text
 /config/custom_components/pdf_to_text/
 ```
 
-Reinicia Home Assistant y añade la integración desde la interfaz.
+Restart Home Assistant and add the integration from the UI.
 
-> La primera vez que arranque, Home Assistant instalará la dependencia
-> `pdfplumber==0.11.9`. Puede tardar un poco; revisa los logs si la integración
-> no aparece.
+> The first time it starts, Home Assistant will install the dependency
+> `pdfplumber==0.11.9`. It may take a while; check the logs if the integration
+> does not appear.
 
-## Acción
+## Action
 
-### Campos
+### Fields
 
-| Campo | Obligatorio | Descripción |
+| Field | Required | Description |
 |---|---|---|
-| `source` | Sí | Ruta local o URL HTTP/HTTPS del PDF. |
-| `output_file` | No | Fichero donde guardar el texto. Si es relativo, se resuelve contra `/config`. |
-| `return_text` | No | Si es `true`, el texto se devuelve en la respuesta. Por defecto `false`. |
-| `pages` | No | Páginas a convertir, por ejemplo `1-3,5`. Si se omite, se convierten todas. |
-| `password` | No | Contraseña del PDF si está cifrado. |
+| `source` | Yes | Local path or HTTP/HTTPS URL of the PDF. |
+| `output_file` | No | File where the text will be saved. If relative, it is resolved against `/config`. |
+| `return_text` | No | If `true`, the text is returned in the response. Defaults to `false`. |
+| `pages` | No | Pages to convert, for example `1-3,5`. If omitted, all pages are converted. |
+| `password` | No | Password for the PDF if it is encrypted. |
 
-Debes indicar al menos `output_file` o `return_text: true`.
+You must provide at least `output_file` or `return_text: true`.
 
-### Respuesta
+### Response
 
-Cuando `return_text` es `true`, la acción devuelve:
+When `return_text` is `true`, the action returns:
 
 ```json
 {
-  "text": "Contenido del PDF...",
+  "text": "Text from the PDF...",
   "pages": 2,
   "total_pages": 5,
   "characters": 3456,
-  "source": "/config/facturas/factura.pdf",
-  "output_file": "/config/pdf_texto/factura.txt"
+  "source": "/config/invoices/invoice.pdf",
+  "output_file": "/config/pdf_text/invoice.txt"
 }
 ```
 
-- `pages` es el número de páginas convertidas.
-- `total_pages` es el número total de páginas del PDF.
-- `output_file` es `null` si no se pidió guardar el texto.
+- `pages` is the number of converted pages.
+- `total_pages` is the total number of pages in the PDF.
+- `output_file` is `null` if saving the text was not requested.
 
-Si la llamada pide respuesta pero `return_text` es `false`, se devuelven los
-mismos metadatos sin el campo `text`.
+If the call requests a response but `return_text` is `false`, the same
+metadata is returned without the `text` field.
 
-### Errores
+### Errors
 
-Cuando la llamada solicita respuesta (`response_variable` en un script o
-`?return_response` en la API), los fallos esperados **no lanzan una excepción**:
-devuelven un objeto con el campo `error`.
+When the call requests a response (`response_variable` in a script or
+`?return_response` in the API), expected failures **do not raise an
+exception**: they return an object with an `error` field.
 
 ```json
 {
-  "error": "No he podido obtener el fichero: HTTP 404."
+  "error": "Could not fetch the file: HTTP 404."
 }
 ```
 
-Algunos mensajes posibles:
+Some possible messages:
 
-| Situación | Mensaje |
+| Situation | Message |
 |---|---|
-| URL inaccesible, timeout o HTTP 4xx/5xx | `No he podido obtener el fichero: ...` |
-| La URL no devuelve un PDF | `No es un PDF: el contenido descargado no es un documento PDF válido.` |
-| PDF escaneado sin capa de texto | `No contiene texto: el PDF no tiene una capa de texto extraíble...` |
-| PDF cifrado o contraseña incorrecta | `No he podido abrir el PDF: ... contraseña ...` |
-| Fichero local inexistente o ruta no permitida | `No he podido leer el fichero: ...` / `La ruta no está permitida...` |
+| Inaccessible URL, timeout or HTTP 4xx/5xx | `Could not fetch the file: ...` |
+| The URL does not return a PDF | `Not a PDF: the downloaded content is not a valid PDF document.` |
+| Scanned PDF without a text layer | `Contains no text: the PDF has no extractable text layer...` |
+| Encrypted PDF or wrong password | `Could not open the PDF: ... password ...` |
+| Local file does not exist or path not allowed | `Could not read the file: ...` / `Path not allowed...` |
 
-Si la llamada **no** solicita respuesta, el error sigue lanzándose como
-excepción para que aparezca en el log y en la traza de la automatización.
+If the call does **not** request a response, the error is still raised as an
+exception so it appears in the log and in the automation trace.
 
-> `response_variable` incluye el texto solo si pones `return_text: true`. Sin
-> ese campo recibirás los metadatos (páginas, caracteres y fichero de salida),
-> suficiente para comprobar si hay `error`.
+> `response_variable` includes the text only if you set `return_text: true`.
+> Without that field you will receive the metadata (pages, characters and
+> output file), which is enough to check for an `error`.
 
-Ejemplo comprobando el error en un script:
+Example checking the error in a script:
 
 ```yaml
 - action: pdf_to_text.convert
   data:
-    source: "https://ejemplo.com/factura.pdf"
+    source: "https://example.com/invoice.pdf"
     return_text: true
   response_variable: pdf
 
 - action: persistent_notification.create
   data:
-    title: "Conversión PDF"
+    title: "PDF conversion"
     message: >-
       {% if pdf.error is defined %}
         Error: {{ pdf.error }}
@@ -124,173 +124,173 @@ Ejemplo comprobando el error en un script:
       {% endif %}
 ```
 
-## Ejemplos
+## Examples
 
-### URL a fichero y a variable
-
-```yaml
-script:
-  convertir_factura:
-    sequence:
-      - action: pdf_to_text.convert
-        data:
-          source: "https://ejemplo.com/factura.pdf"
-          output_file: "pdf_texto/factura.txt"
-          return_text: true
-        response_variable: resultado
-
-      - action: persistent_notification.create
-        data:
-          title: "Factura convertida"
-          message: "{{ resultado.text }}"
-```
-
-### Ruta local, solo respuesta
+### URL to file and variable
 
 ```yaml
 script:
-  leer_pdf_local:
+  convert_invoice:
     sequence:
       - action: pdf_to_text.convert
         data:
-          source: "/config/facturas/factura.pdf"
+          source: "https://example.com/invoice.pdf"
+          output_file: "pdf_text/invoice.txt"
           return_text: true
-        response_variable: resultado
+        response_variable: result
 
       - action: persistent_notification.create
         data:
-          message: "{{ resultado.text }}"
+          title: "Invoice converted"
+          message: "{{ result.text }}"
 ```
 
-### Solo algunas páginas
+### Local path, response only
+
+```yaml
+script:
+  read_local_pdf:
+    sequence:
+      - action: pdf_to_text.convert
+        data:
+          source: "/config/invoices/invoice.pdf"
+          return_text: true
+        response_variable: result
+
+      - action: persistent_notification.create
+        data:
+          message: "{{ result.text }}"
+```
+
+### Only some pages
 
 ```yaml
 - action: pdf_to_text.convert
   data:
-    source: "https://ejemplo.com/libro.pdf"
+    source: "https://example.com/book.pdf"
     pages: "1-3,7"
-    output_file: "pdf_texto/libro.txt"
+    output_file: "pdf_text/book.txt"
 ```
 
-### PDF cifrado
+### Encrypted PDF
 
 ```yaml
 - action: pdf_to_text.convert
   data:
-    source: "/config/facturas/cifrada.pdf"
-    password: "mi-contraseña"
-    output_file: "pdf_texto/cifrada.txt"
+    source: "/config/invoices/encrypted.pdf"
+    password: "my-password"
+    output_file: "pdf_text/encrypted.txt"
 ```
 
-## Rutas y seguridad
+## Paths and security
 
-- Las rutas relativas se resuelven contra la carpeta de configuración de Home
-  Assistant (`/config`).
-- Se permite leer y escribir dentro de `/config` y dentro de los directorios
-  incluidos en `allowlist_external_dirs` de Home Assistant.
-- Para usar rutas fuera de `/config`, añade el directorio a la configuración de
-  Home Assistant:
+- Relative paths are resolved against the Home Assistant configuration
+  folder (`/config`).
+- Reading and writing is allowed inside `/config` and inside the directories
+  listed in Home Assistant's `allowlist_external_dirs`.
+- To use paths outside `/config`, add the directory to your Home Assistant
+  configuration:
 
 ```yaml
 homeassistant:
   allowlist_external_dirs:
     - /config
     - /media
-    - /mnt/datos
+    - /mnt/data
 ```
 
-- Se resuelven los enlaces simbólicos y se rechazan las rutas que escapan de
-  los directorios permitidos.
-- La escritura del fichero de salida es atómica y nunca sobrescribe el PDF de
-  origen.
-- La acción está disponible para **cualquier usuario autenticado** de Home
-  Assistant, tal como se solicitó.
+- Symlinks are resolved and paths that escape the allowed directories are
+  rejected.
+- Writing the output file is atomic and it never overwrites the source PDF.
+- The action is available to **any authenticated Home Assistant user**.
 
-> **Aviso:** al permitir cualquier usuario y aceptar rutas locales, cualquier
-> usuario que pueda llamar servicios podría leer o escribir en `/config` y en
-> los directorios permitidos. Si tu instalación tiene usuarios que no deberían
-> acceder a esos ficheros, conviene restringir el acceso a administradores o
-> limitar los directorios permitidos.
+> **Warning:** since any user is allowed and local paths are accepted, any
+> user who can call services could read or write inside `/config` and the
+> allowed directories. If your installation has users who should not access
+> those files, consider restricting access to administrators or limiting the
+> allowed directories.
 
-> **Aviso:** las URLs no se validan contra una lista de destinos permitidos.
-> Cualquier usuario autenticado podría pedir a Home Assistant que descargue una
-> URL accesible desde tu red local. Si eso supone un riesgo, revisa qué usuarios
-> pueden llamar a la acción.
+> **Warning:** URLs are not validated against a list of allowed destinations.
+> Any authenticated user could ask Home Assistant to download a URL reachable
+> from your local network. If that is a risk, review which users can call the
+> action.
 
-## Descarga de URLs
+## URL downloads
 
-- Solo se admiten `http://` y `https://`.
-- Tiempo máximo de descarga: 60 segundos.
-- Tamaño máximo: 50 MB.
-- Se comprueba que el contenido descargado sea realmente un PDF.
-- El PDF se procesa en memoria; no se guarda un fichero temporal.
+- Only `http://` and `https://` are supported.
+- Maximum download time: 60 seconds.
+- Maximum size: 50 MB.
+- The downloaded content is checked to make sure it is really a PDF.
+- The PDF is processed in memory; no temporary file is saved.
 
-## Limitaciones
+## Limitations
 
-- No incluye OCR. Los PDFs escaneados sin capa de texto devuelven un error.
-- En tablas muy complejas, con celdas combinadas o texto girado, la alineación
-  puede no ser perfecta.
-- El texto se extrae con `pdfplumber` y `layout=True`; las tablas se representan
-  con espacios, no con tabuladores ni Markdown.
-- Los PDFs muy grandes pueden tardar; usa el campo `pages` para limitar el
-  trabajo.
+- No OCR is included. Scanned PDFs without a text layer return an error.
+- In very complex tables, with merged cells or rotated text, alignment may
+  not be perfect.
+- Text is extracted with `pdfplumber` and `layout=True`; tables are
+  represented with spaces, not tabs or Markdown.
+- Very large PDFs can take a while; use the `pages` field to limit the
+  work.
 
-## Publicar este repositorio
+## Publishing this repository
 
-El repositorio ya incluye la estructura que espera HACS
-(`custom_components/pdf_to_text/`, `hacs.json`, `LICENSE` y `README.md`) y los
-flujos de trabajo de GitHub Actions:
+The repository already includes the structure HACS expects
+(`custom_components/pdf_to_text/`, `hacs.json`, `LICENSE` and `README.md`)
+and the GitHub Actions workflows:
 
-| Workflow | Cuándo se ejecuta | Qué hace |
+| Workflow | When it runs | What it does |
 |---|---|---|
-| `main.yml` | push, PR y diario | `hassfest` y validación de HACS |
-| `tests.yml` | push y PR | `pytest` |
-| `ruff.yaml` | PR | linter y formateador `ruff` |
+| `main.yml` | push, PR and daily | `hassfest` and HACS validation |
+| `tests.yml` | push and PR | `pytest` |
+| `ruff.yaml` | PR | `ruff` linter and formatter |
 | `pylint.yaml` | PR | `pylint` |
-| `create-release-pr.yml` | manual | crea la rama y la PR de release |
-| `validate-release-pr.yml` | PR con etiqueta `release` | comprueba versión y ficheros |
-| `create-release.yml` | PR de release mergeada | crea tag, release y ZIP |
+| `create-release-pr.yml` | manual | creates the release branch and PR |
+| `validate-release-pr.yml` | PR labeled `release` | checks version and files |
+| `create-release.yml` | merged release PR | creates tag, release and ZIP |
 
-Antes de publicarlo:
+Before publishing it:
 
-1. Sustituye `TU_USUARIO` en `custom_components/pdf_to_text/manifest.json` por
-   tu usuario de GitHub en `codeowners`, `documentation` e `issue_tracker`.
-2. Revisa `.github/project.env`: contiene el nombre del proyecto, el dominio, la
-   rama principal, la etiqueta de release y la versión de Python que usan los
-   workflows. GitHub no permite variables en `on:` ni en el `if:` de un job, por
-   eso `main` y `release` aparecen también como literales en los workflows; si
-   los cambias, actualízalos en ambos sitios.
-3. Añade los temas (topics) **`home-assistant`**, **`hacs`** y
-   **`integration`** al repositorio de GitHub. La validación de HACS los exige.
-4. Comprueba que la licencia MIT aparece detectada por GitHub.
+1. Replace `TU_USUARIO` in `custom_components/pdf_to_text/manifest.json`
+   with your GitHub username in `codeowners`, `documentation` and
+   `issue_tracker`.
+2. Review `.github/project.env`: it contains the project name, the domain,
+   the main branch, the release label and the Python version used by the
+   workflows. GitHub does not allow variables in `on:` or in a job's `if:`,
+   so `main` and `release` also appear as literals in the workflows; if you
+   change them, update both places.
+3. Add the topics **`home-assistant`**, **`hacs`** and **`integration`** to
+   the GitHub repository. HACS validation requires them.
+4. Check that the MIT license is detected by GitHub.
 
-### Releases por fecha
+### Date-based releases
 
-Las releases usan el esquema **`YY.MM.PATCH`**, calculado con el año y el mes
-actuales en UTC:
+Releases use the **`YY.MM.PATCH`** scheme, calculated with the current year
+and month in UTC:
 
-- La primera release de un mes es `YY.MM.0` (por ejemplo `26.12.0`).
-- Si ya existe un tag o una rama `release/vYY.MM.*` de ese mes, se incrementa
-  el patch (`26.12.1`, `26.12.2`, …).
+- The first release of a month is `YY.MM.0` (for example `26.12.0`).
+- If a tag or a `release/vYY.MM.*` branch for that month already exists, the
+  patch is incremented (`26.12.1`, `26.12.2`, …).
 
-Para publicar una versión:
+To publish a version:
 
-1. Ejecuta manualmente **Create Release PR** (`workflow_dispatch`).
-2. El workflow calcula la versión, actualiza `manifest.json` y `pyproject.toml`,
-   crea la rama `release/vYY.MM.PATCH` y abre una PR con la etiqueta `release`.
-3. **Validate Release PR** comprueba el formato del título, que las dos versiones
-   coincidan, que la versión no sea de un mes futuro ni menor que la última, y
-   que se hayan modificado los ficheros de versión.
-4. Al mergear la PR, **Create Release and Tag** crea el tag `vYY.MM.PATCH`, la
-   release de GitHub y el asset `pdf_to_text.zip` para instalación manual.
+1. Run **Create Release PR** manually (`workflow_dispatch`).
+2. The workflow calculates the version, updates `manifest.json` and
+   `pyproject.toml`, creates the `release/vYY.MM.PATCH` branch and opens a
+   PR with the `release` label.
+3. **Validate Release PR** checks the title format, that the two versions
+   match, that the version is not from a future month nor lower than the
+   latest one, and that the version files were modified.
+4. When the PR is merged, **Create Release and Tag** creates the
+   `vYY.MM.PATCH` tag, the GitHub release and the `pdf_to_text.zip` asset
+   for manual installation.
 
-Los recursos de marca (`brand/icon.png` e `icon@2x.png`) ya están incluidos,
-por lo que HACS no necesita recurrir al repositorio de marcas de Home
-Assistant.
+The brand assets (`brand/icon.png` and `icon@2x.png`) are already included,
+so HACS does not need to fall back to the Home Assistant brands repository.
 
-## Desarrollo
+## Development
 
-Requisitos: Python 3.14 y [uv](https://docs.astral.sh/uv/).
+Requirements: Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
@@ -299,15 +299,16 @@ uv run ruff check .
 uv run pylint custom_components/pdf_to_text
 ```
 
-Los tests de integración usan `pytest-homeassistant-custom-component`. El
-repositorio incluye `.pre-commit-config.yaml` con `ruff` y `pylint`; instálalo
-con `uv run pre-commit install`.
+Integration tests use `pytest-homeassistant-custom-component`. The
+repository includes `.pre-commit-config.yaml` with `ruff` and `pylint`;
+install it with `uv run pre-commit install`.
 
-## Créditos
+## Credits
 
-La extracción de texto se realiza con
-[pdfplumber](https://github.com/jsvine/pdfplumber), publicado bajo licencia MIT.
+Text extraction is performed with
+[pdfplumber](https://github.com/jsvine/pdfplumber), published under the MIT
+license.
 
-## Licencia
+## License
 
-MIT. Consulta el fichero [LICENSE](LICENSE).
+MIT. See the [LICENSE](LICENSE) file.

@@ -44,22 +44,22 @@ def parse_pages(spec: str | None, total_pages: int) -> list[int]:
     for raw_part in spec.split(","):
         part = raw_part.strip()
         if not part:
-            raise ValueError("La lista de páginas contiene un elemento vacío.")
+            raise ValueError("The page list contains an empty element.")
 
         match = PAGE_RE.match(part)
         if match is None:
-            raise ValueError(f"Página no válida: {part!r}. Usa el formato 1-3,5.")
+            raise ValueError(f"Invalid page: {part!r}. Use the format 1-3,5.")
 
         start = int(match.group(1))
         end = int(match.group(2) or start)
         if start < 1 or end < start or end > total_pages:
             raise ValueError(
-                f"Página fuera de rango: {part!r}. El PDF tiene {total_pages} páginas."
+                f"Page out of range: {part!r}. The PDF has {total_pages} pages."
             )
         pages.update(range(start - 1, end))
 
     if not pages:
-        raise ValueError("No se ha seleccionado ninguna página.")
+        raise ValueError("No page was selected.")
 
     return sorted(pages)
 
@@ -151,29 +151,29 @@ def convert_pdf(
             cause = err.args[0] if err.args else None
             if isinstance(cause, (PDFPasswordIncorrect, PDFEncryptionError)):
                 raise PdfPasswordError(
-                    "No he podido abrir el PDF: está cifrado o la contraseña "
-                    "es incorrecta."
+                    "Could not open the PDF: it is encrypted or the password "
+                    "is incorrect."
                 ) from err
             if isinstance(cause, PDFSyntaxError):
                 raise PdfConversionError(
-                    "No es un PDF válido: el documento no se pudo abrir o está dañado."
+                    "Not a valid PDF: the document could not be opened or is corrupted."
                 ) from err
-            raise PdfConversionError("No he podido abrir el PDF.") from err
+            raise PdfConversionError("Could not open the PDF.") from err
         except PDFPasswordIncorrect as err:
             raise PdfPasswordError(
-                "No he podido abrir el PDF: la contraseña es incorrecta."
+                "Could not open the PDF: the password is incorrect."
             ) from err
         except PDFEncryptionError as err:
             raise PdfPasswordError(
-                "No he podido abrir el PDF: está cifrado. Indica la "
-                "contraseña en el campo 'password'."
+                "Could not open the PDF: it is encrypted. Provide the "
+                "password in the 'password' field."
             ) from err
         except PDFSyntaxError as err:
             raise PdfConversionError(
-                "No es un PDF válido: el documento no se pudo abrir o está dañado."
+                "Not a valid PDF: the document could not be opened or is corrupted."
             ) from err
         except OSError as err:
-            raise PdfConversionError("No he podido leer el fichero PDF.") from err
+            raise PdfConversionError("Could not read the PDF file.") from err
 
         with pdf:
             total_pages = len(pdf.pages)
@@ -188,8 +188,8 @@ def convert_pdf(
             text = clean_text("\n\n".join(page_texts))
             if not text.strip():
                 raise PdfNoTextError(
-                    "No contiene texto: el PDF no tiene una capa de texto "
-                    "extraíble. Puede ser un PDF escaneado y necesitar OCR."
+                    "Contains no text: the PDF has no extractable text "
+                    "layer. It may be a scanned PDF and need OCR."
                 )
 
             return text, total_pages, len(selected)

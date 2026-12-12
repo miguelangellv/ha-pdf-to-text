@@ -166,7 +166,7 @@ async def test_url_download_rejects_non_pdf(
     )
 
     assert response is not None
-    assert response["error"].startswith("No es un PDF")
+    assert response["error"].startswith("Not a PDF")
     assert "text" not in response
 
 
@@ -188,7 +188,7 @@ async def test_url_download_http_error(hass: HomeAssistant, aioclient_mock) -> N
     )
 
     assert response is not None
-    assert "No he podido obtener el fichero" in response["error"]
+    assert "Could not fetch the file" in response["error"]
     assert "404" in response["error"]
 
 
@@ -208,7 +208,7 @@ async def test_invalid_url_scheme_returns_error(hass: HomeAssistant) -> None:
     )
 
     assert response is not None
-    assert "Solo se admiten URLs http o https" in response["error"]
+    assert "Only http or https URLs" in response["error"]
 
 
 async def test_no_text_pdf_returns_error(hass: HomeAssistant, pdf_factory) -> None:
@@ -230,7 +230,7 @@ async def test_no_text_pdf_returns_error(hass: HomeAssistant, pdf_factory) -> No
     )
 
     assert response is not None
-    assert response["error"].startswith("No contiene texto")
+    assert response["error"].startswith("Contains no text")
 
 
 async def test_requires_output_or_response(hass: HomeAssistant) -> None:
@@ -266,7 +266,7 @@ async def test_rejects_path_outside_allowed_dirs(hass: HomeAssistant) -> None:
     )
 
     assert response is not None
-    assert "no está permitida" in response["error"]
+    assert "not allowed" in response["error"]
 
 
 async def test_rejects_source_as_output(hass: HomeAssistant, pdf_factory) -> None:
@@ -288,7 +288,7 @@ async def test_rejects_source_as_output(hass: HomeAssistant, pdf_factory) -> Non
     )
 
     assert response is not None
-    assert "el mismo fichero" in response["error"]
+    assert "same file" in response["error"]
 
 
 async def test_error_raises_without_requested_response(
@@ -344,7 +344,7 @@ async def test_encrypted_pdf_password(hass: HomeAssistant, pdf_factory) -> None:
     )
 
     assert response is not None
-    assert "contraseña" in response["error"]
+    assert "password" in response["error"]
 
 
 async def test_service_is_removed_on_unload(hass: HomeAssistant) -> None:

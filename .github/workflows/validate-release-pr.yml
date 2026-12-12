@@ -13,8 +13,8 @@ permissions:
 jobs:
   validate:
     name: Validate Release PR
-    # Solo ejecutar si la PR tiene la etiqueta "release". El literal debe
-    # coincidir con RELEASE_LABEL de .github/project.env.
+    # Only run if the PR has the "release" label. The literal must
+    # match RELEASE_LABEL in .github/project.env.
     if: contains(github.event.pull_request.labels.*.name, 'release')
     runs-on: ubuntu-latest
 
@@ -33,14 +33,14 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          # Verificar que el título sea 'v' seguido de YY.MM.PATCH.
+          # Check that the title is 'v' followed by YY.MM.PATCH.
           if [[ ! "$PR_TITLE" =~ $VERSION_PATTERN ]]; then
-            echo "❌ El título de la PR debe ser un número de versión (ej: v26.12.0)"
-            echo "Título actual: $PR_TITLE"
+            echo "❌ The PR title must be a version number (e.g.: v26.12.0)"
+            echo "Current title: $PR_TITLE"
             exit 1
           fi
 
-          echo "✅ Título de la PR válido: $PR_TITLE"
+          echo "✅ Valid PR title: $PR_TITLE"
 
       - name: Get versions from files
         id: versions
@@ -70,65 +70,65 @@ jobs:
 
           ERRORS=0
 
-          # manifest.json y pyproject.toml deben tener la misma versión.
+          # manifest.json and pyproject.toml must have the same version.
           if [ "$MANIFEST_VERSION" != "$PYPROJECT_VERSION" ]; then
-            echo "❌ Las versiones en manifest.json ($MANIFEST_VERSION) y pyproject.toml ($PYPROJECT_VERSION) no coinciden"
+            echo "❌ Versions in manifest.json ($MANIFEST_VERSION) and pyproject.toml ($PYPROJECT_VERSION) do not match"
             ERRORS=$((ERRORS + 1))
           else
-            echo "✅ Versiones en manifest.json y pyproject.toml coinciden: $MANIFEST_VERSION"
+            echo "✅ Versions in manifest.json and pyproject.toml match: $MANIFEST_VERSION"
           fi
 
-          # La versión de los ficheros debe coincidir con el título de la PR.
+          # The version in the files must match the PR title.
           if [ "$MANIFEST_VERSION" != "$PR_VERSION" ]; then
-            echo "❌ La versión en los archivos ($MANIFEST_VERSION) no coincide con el título de la PR ($PR_VERSION)"
+            echo "❌ Version in files ($MANIFEST_VERSION) does not match the PR title ($PR_VERSION)"
             ERRORS=$((ERRORS + 1))
           else
-            echo "✅ Versión en archivos coincide con el título de la PR: $PR_VERSION"
+            echo "✅ Version in files matches the PR title: $PR_VERSION"
           fi
 
-          # El esquema debe ser YY.MM.PATCH y no puede ser de un mes futuro.
+          # The scheme must be YY.MM.PATCH and it cannot be a future month.
           if [[ ! "$PR_VERSION" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]+$ ]]; then
-            echo "❌ La versión $PR_VERSION no sigue el esquema YY.MM.PATCH"
+            echo "❌ Version $PR_VERSION does not follow the YY.MM.PATCH scheme"
             ERRORS=$((ERRORS + 1))
           fi
 
           CURRENT_MONTH=$(date -u +%y.%m)
           PR_YEAR_MONTH="${PR_VERSION%.*}"
           if [[ "$PR_YEAR_MONTH" > "$CURRENT_MONTH" ]]; then
-            echo "❌ La versión $PR_VERSION es de un mes futuro (mes actual: $CURRENT_MONTH)"
+            echo "❌ Version $PR_VERSION is from a future month (current month: $CURRENT_MONTH)"
             ERRORS=$((ERRORS + 1))
           else
-            echo "✅ La versión no es de un mes futuro: $PR_YEAR_MONTH <= $CURRENT_MONTH"
+            echo "✅ Version is not from a future month: $PR_YEAR_MONTH <= $CURRENT_MONTH"
           fi
 
           if [ "$ERRORS" -gt 0 ]; then
             echo ""
-            echo "❌ Se encontraron $ERRORS error(es) en la validación de versiones"
+            echo "❌ Found $ERRORS error(s) during version validation"
             exit 1
           fi
 
           echo ""
-          echo "✅ Todas las validaciones de versión pasaron correctamente"
+          echo "✅ All version validations passed"
 
       - name: Check for version increment
         run: |
           PR_VERSION="${{ steps.versions.outputs.pr }}"
 
-          # Último tag publicado (si no hay ninguno, se parte de 0.0.0).
+          # Last published tag (if there is none, start from 0.0.0).
           LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
           LAST_VERSION="${LAST_TAG#v}"
 
-          echo "Última versión: $LAST_VERSION"
-          echo "Nueva versión: $PR_VERSION"
+          echo "Last version: $LAST_VERSION"
+          echo "New version: $PR_VERSION"
 
           version_gt() {
             test "$(printf '%s\n' "$@" | sort -V | head -n 1)" != "$1"
           }
 
           if version_gt "$PR_VERSION" "$LAST_VERSION"; then
-            echo "✅ La nueva versión ($PR_VERSION) es mayor que la última ($LAST_VERSION)"
+            echo "✅ New version ($PR_VERSION) is greater than the last one ($LAST_VERSION)"
           else
-            echo "❌ La nueva versión ($PR_VERSION) debe ser mayor que la última ($LAST_VERSION)"
+            echo "❌ New version ($PR_VERSION) must be greater than the last one ($LAST_VERSION)"
             exit 1
           fi
 
@@ -137,20 +137,20 @@ jobs:
           git fetch origin "$MAIN_BRANCH"
           CHANGED_FILES=$(git diff --name-only "origin/${MAIN_BRANCH}...HEAD")
 
-          echo "Archivos modificados:"
+          echo "Changed files:"
           echo "$CHANGED_FILES"
 
           if ! grep -qF "$MANIFEST_PATH" <<< "$CHANGED_FILES"; then
-            echo "❌ ${MANIFEST_PATH} debe ser modificado en una PR de release"
+            echo "❌ ${MANIFEST_PATH} must be modified in a release PR"
             exit 1
           fi
 
           if ! grep -qF "$PYPROJECT_PATH" <<< "$CHANGED_FILES"; then
-            echo "❌ ${PYPROJECT_PATH} debe ser modificado en una PR de release"
+            echo "❌ ${PYPROJECT_PATH} must be modified in a release PR"
             exit 1
           fi
 
-          echo "✅ Los archivos requeridos fueron modificados"
+          echo "✅ Required files were modified"
 
       - name: Comment validation results
         if: success()
@@ -159,20 +159,20 @@ jobs:
           script: |
             const version = '${{ steps.versions.outputs.pr }}';
             const project = process.env.PROJECT_NAME;
-            const comment = `## ✅ Validación de Release de ${project} Exitosa
+            const comment = `## ✅ ${project} Release Validation Passed
 
-            La PR de release para la versión **v${version}** ha pasado todas las validaciones:
+            The release PR for version **v${version}** has passed all validations:
 
-            - ✅ Formato del título correcto
-            - ✅ Versiones consistentes en todos los archivos
-            - ✅ Versión con esquema YY.MM.PATCH no futura e incrementada correctamente
-            - ✅ Archivos requeridos modificados
+            - ✅ Correct title format
+            - ✅ Consistent versions in all files
+            - ✅ YY.MM.PATCH scheme version, not in the future and properly incremented
+            - ✅ Required files modified
 
-            **Versión**: v${version}
+            **Version**: v${version}
             **Manifest**: ${version}
             **Pyproject**: ${version}
 
-            La PR está lista para ser revisada y mergeada.`;
+            The PR is ready to be reviewed and merged.`;
 
             github.rest.issues.createComment({
               issue_number: context.issue.number,
@@ -187,19 +187,19 @@ jobs:
         with:
           script: |
             const project = process.env.PROJECT_NAME;
-            const comment = `## ❌ Validación de Release de ${project} Fallida
+            const comment = `## ❌ ${project} Release Validation Failed
 
-            La PR de release no pasó todas las validaciones. Por favor, revisa los errores en los logs del workflow.
+            The release PR did not pass all validations. Please review the errors in the workflow logs.
 
-            ### Pasos para corregir:
+            ### Steps to fix:
 
-            1. Verifica que el título de la PR sea un número de versión válido (ej: v26.12.0)
-            2. Asegúrate de que las versiones en \`manifest.json\` y \`pyproject.toml\` coincidan
-            3. Verifica que la versión en los archivos coincida con el título de la PR
-            4. Confirma que la nueva versión sea mayor que la última publicada
-            5. Confirma que la versión corresponda al año y mes actuales
+            1. Make sure the PR title is a valid version number (e.g.: v26.12.0)
+            2. Make sure the versions in \`manifest.json\` and \`pyproject.toml\` match
+            3. Make sure the version in the files matches the PR title
+            4. Confirm the new version is greater than the last published one
+            5. Confirm the version matches the current year and month
 
-            Revisa los logs del workflow para más detalles.`;
+            Review the workflow logs for more details.`;
 
             github.rest.issues.createComment({
               issue_number: context.issue.number,
