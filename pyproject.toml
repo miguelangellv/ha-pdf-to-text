@@ -1,6 +1,6 @@
 [project]
 name = "ha-pdf-to-text"
-version = "0.1.0"
+version = "26.12.0"
 description = "Home Assistant integration to convert PDF files to text"
 readme = "README.md"
 authors = [
