@@ -1,0 +1,207 @@
+name: Create Release and Tag
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  create-release:
+    # Solo ejecutar si la PR fue mergeada y tiene la etiqueta "release".
+    # El literal debe coincidir con RELEASE_LABEL de .github/project.env.
+    if: >-
+      github.event.pull_request.merged == true &&
+      contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Load project variables
+        uses: cardinalby/export-env-action@v2
+        with:
+          envFile: .github/project.env
+
+      - name: Get version from manifest
+        id: get_version
+        run: |
+          VERSION=$(jq -r '.version' "$MANIFEST_PATH")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version from manifest: $VERSION"
+
+      - name: Get PR body
+        id: pr_body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr view "$PR_NUMBER" --json body --jq '.body' \
+            > /tmp/pr_body.txt
+
+          # Extraer solo la sección de cambios de la PR de release.
+          awk '
+            /^### 📋 Cambios incluidos/ { found = 1; next }
+            found && /^---$/ { exit }
+            found
+          ' /tmp/pr_body.txt > /tmp/changelog.txt
+
+          # Si no hay sección de changelog, usar el cuerpo completo como respaldo.
+          if [ ! -s /tmp/changelog.txt ]; then
+            cp /tmp/pr_body.txt /tmp/changelog.txt
+          fi
+
+          echo "Changelog extracted from PR"
+
+      - name: Check if tag exists
+        id: check_tag
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "⚠️ Tag v$VERSION already exists"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "✅ Tag v$VERSION does not exist"
+          fi
+
+      - name: Create and push tag
+        if: steps.check_tag.outputs.exists == 'false'
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "v$VERSION" -m "Release v$VERSION"
+          git push origin "v$VERSION"
+
+          echo "✅ Tag v$VERSION created and pushed"
+
+      - name: Create GitHub Release
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+
+          # Las notas se escriben con printf/cat para no interpretar el
+          # contenido del changelog como comandos de shell.
+          {
+            printf '## 🚀 %s v%s\n\n' "$PROJECT_NAME" "$VERSION"
+            cat /tmp/changelog.txt
+            printf '\n\n### 📊 Información de la Release\n\n'
+            printf '**Fecha**: %s\n' "$(date +%Y-%m-%d)"
+            printf "**Commit**: \`%s\`\n" "${GITHUB_SHA:0:7}"
+            printf '**PR**: #%s\n' "$PR_NUMBER"
+          } > /tmp/release_notes.md
+
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --notes-file /tmp/release_notes.md \
+            --target "$MAIN_BRANCH"
+
+          echo "✅ GitHub Release v$VERSION created successfully"
+
+      - name: Create release archive
+        if: steps.check_tag.outputs.exists == 'false'
+        run: |
+          mkdir -p "/tmp/${INTEGRATION_DOMAIN}"
+
+          # Copiar la integración y descartar cachés de Python.
+          cp -R "$INTEGRATION_DIR"/. "/tmp/${INTEGRATION_DOMAIN}/"
+          find "/tmp/${INTEGRATION_DOMAIN}" -name __pycache__ \
+            -type d -prune -exec rm -rf {} +
+
+          (cd /tmp && zip -r "${INTEGRATION_DOMAIN}.zip" "${INTEGRATION_DOMAIN}")
+
+          echo "✅ Archive created: ${INTEGRATION_DOMAIN}.zip"
+
+      - name: Upload release archive
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+
+          gh release upload "v$VERSION" "/tmp/${INTEGRATION_DOMAIN}.zip" --clobber
+
+          echo "✅ Archive uploaded to release v$VERSION"
+
+      - name: Update release description with download info
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+
+          gh release view "v$VERSION" --json body --jq '.body' \
+            > /tmp/current_notes.md
+
+          {
+            cat /tmp/current_notes.md
+            printf '\n\n### 📥 Descargas\n\n'
+            printf -- '- **%s.zip** - Integración completa para instalación manual\n' \
+              "$INTEGRATION_DOMAIN"
+          } > /tmp/new_notes.md
+
+          gh release edit "v$VERSION" --notes-file /tmp/new_notes.md
+
+          echo "✅ Release description updated"
+
+      - name: Comment on PR
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+
+          {
+            printf '## 🎉 Release Creada Exitosamente\n\n'
+            printf '✅ La release **v%s** ha sido creada automáticamente.\n\n' \
+              "$VERSION"
+            printf -- "- 🏷️ Tag: [\`v%s\`](https://github.com/%s/releases/tag/v%s)\n" \
+              "$VERSION" "$GITHUB_REPOSITORY" "$VERSION"
+            printf -- "- 📦 Release: [v%s](https://github.com/%s/releases/tag/v%s)\n\n" \
+              "$VERSION" "$GITHUB_REPOSITORY" "$VERSION"
+            printf '### Próximos pasos\n\n'
+            printf '1. Verifica que la release tenga toda la información correcta\n'
+            printf '2. Si usas HACS, la nueva versión estará disponible automáticamente\n'
+            printf '3. Los usuarios podrán actualizar desde la interfaz de HACS\n'
+          } > /tmp/comment.md
+
+          gh pr comment "$PR_NUMBER" --body-file /tmp/comment.md
+
+          echo "✅ Comment added to PR #$PR_NUMBER"
+
+      - name: Notify if tag exists
+        if: steps.check_tag.outputs.exists == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+
+          {
+            printf '## ⚠️ Tag Already Exists\n\n'
+            printf "El tag \`v%s\` ya existe en el repositorio.\n\n" "$VERSION"
+            printf 'Por favor, verifica si:\n\n'
+            printf '1. La versión en el manifest es correcta\n'
+            printf '2. No hay un conflicto con una release anterior\n\n'
+            printf 'Si necesitas crear una nueva release, asegúrate de que la '
+            printf 'versión sea única.\n'
+          } > /tmp/comment.md
+
+          gh pr comment "$PR_NUMBER" --body-file /tmp/comment.md
+
+          echo "⚠️ Tag v$VERSION already exists - skipping release creation"
+          exit 1

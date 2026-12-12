@@ -1,0 +1,35 @@
+convert:
+  name: Convert PDF to text
+  description: Convert a local or remote PDF to text.
+  fields:
+    source:
+      name: Source
+      description: Local path or HTTP(S) URL of the PDF.
+      required: true
+      example: "/config/invoices/invoice.pdf"
+      selector:
+        text:
+    output_file:
+      name: Output file
+      description: Path where the text will be written. Relative to /config.
+      example: "pdf_text/invoice.txt"
+      selector:
+        text:
+    return_text:
+      name: Return text
+      description: Return the extracted text in the action response.
+      default: false
+      selector:
+        boolean:
+    pages:
+      name: Pages
+      description: "Pages to convert, for example 1-3,5. Empty means all pages."
+      example: "1-3,5"
+      selector:
+        text:
+    password:
+      name: Password
+      description: Password for an encrypted PDF.
+      selector:
+        text:
+          type: password

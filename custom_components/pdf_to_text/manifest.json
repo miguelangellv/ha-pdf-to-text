@@ -1,0 +1,12 @@
+{
+  "domain": "pdf_to_text",
+  "name": "PDF to Text",
+  "codeowners": ["@miguelangellv"],
+  "config_flow": true,
+  "documentation": "https://github.com/miguelangellv/ha-pdf-to-text",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/miguelangellv/ha-pdf-to-text/issues",
+  "requirements": ["pdfplumber==0.11.9"],
+  "version": "0.1.0"
+}

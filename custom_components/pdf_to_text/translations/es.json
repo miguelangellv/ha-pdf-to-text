@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PDF to Text",
+        "description": "Añade la integración para habilitar la acción pdf_to_text.convert."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "PDF to Text ya está configurada. Solo se permite una instancia."
+    }
+  },
+  "services": {
+    "convert": {
+      "name": "Convertir PDF a texto",
+      "description": "Convierte un PDF local o remoto a texto.",
+      "fields": {
+        "source": {
+          "name": "Origen",
+          "description": "Ruta local o URL HTTP(S) del PDF."
+        },
+        "output_file": {
+          "name": "Fichero de salida",
+          "description": "Ruta donde se escribirá el texto. Relativa a /config."
+        },
+        "return_text": {
+          "name": "Devolver texto",
+          "description": "Devuelve el texto extraído en la respuesta de la acción."
+        },
+        "pages": {
+          "name": "Páginas",
+          "description": "Páginas a convertir, por ejemplo 1-3,5. Vacío significa todas."
+        },
+        "password": {
+          "name": "Contraseña",
+          "description": "Contraseña del PDF si está cifrado."
+        }
+      }
+    }
+  }
+}
